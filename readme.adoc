@@ -1,0 +1,226 @@
+= pyonOS
+
+image:assets/yuki.svg[Yuki,width=120,float=right] 
+
+An OS written in hare, and nasm.
+
+'''
+
+== Build and run
+
+Needs: hare, nasm, ld, grub-mkrescue, qemu-system-x86_64.
+
+[cols="1,3",options="autowidth"]
+|===
+|Command |Description
+
+|make
+|build the ISO
+
+|make check
+|verify the multiboot2 header
+
+|make run
+|boot in QEMU
+
+|make debug
+|boot with interrupt logging
+
+|make test
+|run the smoke tests
+
+|make clean
+|remove build/ (disk.img is kept)
+|===
+
+== First start
+
+You choose a password for `sys` (the admin account), then create your own. Typing a new name at the login offers to create that account, and needs the `sys` password. Typing `rekey` as the name changes a password.
+
+Run `prv admin NAME` as `sys` to let an account use `prv`.
+
+== Shell
+
+`sys` starts in `[`, everyone else in `[people[NAME` (`~`). `[` is the root and separates path parts; `^` is the parent.
+
+[cols="1,3",options="autowidth"]
+|===
+|Command |Description
+
+|guide
+|list commands
+
+|index [PATH]
+|list a directory
+
+|enter PATH
+|change directory
+
+|where
+|show the current directory
+
+|create PATH
+|make a directory
+
+|store PATH TEXT
+|write a one-line file
+
+|view PATH
+|show a file
+
+|copy FROM TO
+|copy a file (overwrites an existing one)
+
+|move FROM TO
+|move or rename a file or directory (overwrites an existing file)
+
+|discard PATH
+|delete a file or empty directory
+
+|sp FILE
+|edit a file
+
+|say TEXT
+|print text
+
+|fetch
+|system info
+
+|font 1-4, double, half
+|text size
+
+|wipe
+|clear the screen
+
+|elapsed
+|time since start
+
+|memory
+|memory usage
+
+|run NAME
+|run a program
+
+|jobs, kill N
+|list and stop background jobs
+
+|exit
+|leave the shell
+
+|restart
+|reboot
+
+|probe KIND
+|test the kernel: divide, page, alloc, stack, bounds, leak
+|===
+
+`a | b` pipes output into another program, `> FILE` redirects it, and a trailing `&` runs a job in the background (not with pipes).
+
+== Garuda
+
+Type `garuda` for the window manager (screens from 800x600 to 1920x1080, with a PS/2 mouse).
+
+* `+ New terminal` opens a window, up to 6
+* drag a title bar to move it, click a window to focus it
+* drag the right edge, the bottom edge or the corner grip to resize it (60x6 and up)
+* `x` or `exit` closes it, along with anything running in it
+* `Exit garuda` returns to the full screen
+
+PageUp and PageDown scroll the focused window. `sp` can be open in one window at a time, and `lock` and `font` are unavailable under Garuda. In QEMU, click to grab the mouse and press Ctrl+Alt+G to release it.
+
+Garuda is a user program (`user/garuda.ha`). The kernel side, `kernel/core/gui.ha`, holds the terminals and copies Garuda's back buffer to the screen.
+
+== Accounts
+
+[cols="1,3",options="autowidth"]
+|===
+|Command |Description
+
+|whoami, users
+|show your account, list all accounts
+
+|passwd
+|change your password
+
+|lock
+|blank the screen until your password is typed
+
+|prv COMMAND
+|run one command as `sys` (admins only, with their own password)
+
+|prv psh
+|open a `sys` shell; `exit` leaves it
+
+|prv enter PATH
+|move your shell into a protected directory; you still need `prv` to read there
+
+|prv adduser NAME
+|create an account
+
+|prv deluser NAME [home]
+|remove an account, and with `home` its files
+
+|prv admin NAME [off]
+|grant or remove admin
+
+|prv passwd NAME
+|reset a password
+|===
+
+Admins can do everything `sys` can. Every `prv` attempt is recorded in `[sec[log`, and a wrong password costs two seconds. Everyone can read and write in `[shared`.
+
+== Configuration
+
+These files are created if missing and never overwritten. Lines starting with `#` are comments.
+
+=== [cfg[psh[conf
+
+----
+color=yellow
+name=psh
+symbol=>
+path=on
+start=fetch
+alias ls=index
+----
+
+`start` runs a command when psh starts (up to 8). `alias` works on the first word of a command and after `|` (up to 16).
+
+=== [cfg[fetch[conf
+
+`color` (logo and labels), `eyes`, `logo=on/off`, then one module per line, shown in order: `title line os boot uptime cpu ram kernel nodes disk screen break colors`.
+
+=== [cfg[tty[conf
+
+The palette, as `name=rrggbb`. Colour names, used in all three files:
+
+`black blue green cyan red purple peach gray darkgray sky mint aqua rose pink yellow white`
+
+== sp
+
+Arrows move, Enter adds a line, Backspace deletes, Tab adds two spaces.
+
+Ctrl+S saves. Ctrl+Q quits (press twice to drop unsaved changes).
+
+== Limits
+
+256 files and directories in total (commands included), 16-character names, 64 KiB per file, 8 processes.
+
+== Layout
+
+* boot/boot.asm — boot, paging, interrupts, port I/O
+* kernel/rt/ — minimal Hare runtime
+* kernel/core/ — console, keyboard, memory, filesystem, disk, shell, editor, processes, users, garuda support
+* user/ — programs, including psh, login and prv
+
+== Disk format (version 4)
+
+Sector 0 marks the disk. Two checksummed slots start at sectors 1024 and 1088; each save overwrites the older one.
+
+Version 1 to 3 disks are upgraded on the first save. Use a spare disk image, not a real drive with data on it.
+
+== Doom
+
+Arrows move, Ctrl fires, Space opens doors, `,` and `.` strafe, Shift runs, Esc opens the menu. Quit from the menu: Ctrl+C is ignored while Doom has the keyboard. It needs the graphical window (not the serial console). In a Garuda terminal, `run doom` takes over that window until you quit or close it; it gets the keyboard while focused.
+
+No sound, mouse or saved games yet. The engine in `doom/engine` is https://github.com/ozkl/doomgeneric (GPL-2, see `doom/LICENSE`), with small changes marked `pyonOS` or made to remove floating point.
